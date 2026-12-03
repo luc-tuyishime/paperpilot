@@ -17,3 +17,21 @@ jobs:
       - run: uv run ruff format --check .    # formatting
       - run: uv run mypy app evals           # type checks
       - run: uv run pytest -v                # tests
+
+  web:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - run: npm ci                  # exact versions from package-lock.json
+      - run: npx oxlint src          # lint
+      - run: npm run typecheck       # TypeScript
+      - run: npm test                # Vitest + Testing Library
+      - run: npx vite build          # the production build works
