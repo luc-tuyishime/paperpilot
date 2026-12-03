@@ -8,3 +8,6 @@ __pycache__/
 data/
 research-paper/
 evals/results/
+.DS_Store
+node_modules/
+web/dist/
