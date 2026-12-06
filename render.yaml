@@ -6,6 +6,7 @@ services:
     name: paperpilot-api
     runtime: docker
     plan: free
+    region: ohio
     dockerfilePath: ./Dockerfile
     healthCheckPath: /health
     autoDeploy: true # every push to main redeploys
