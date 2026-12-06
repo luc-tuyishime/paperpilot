@@ -9,7 +9,7 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Literal
 
-from pydantic import SecretStr
+from pydantic import SecretStr, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -18,18 +18,23 @@ class Settings(BaseSettings):
 
     app_name: str = "PaperPilot"
     environment: str = "local"  # local | docker | ci | production
-    version: str = "0.4.0"
+    version: str = "0.5.0"
 
     # PostgreSQL: the source of truth for documents and their status
     database_url: str = "postgresql+psycopg://paperpilot:paperpilot@localhost:5432/paperpilot"
 
     # Qdrant: where the chunk vectors live
     qdrant_url: str = "http://localhost:6333"
+    qdrant_api_key: SecretStr | None = None  # needed for Qdrant Cloud, not for local Docker
     qdrant_collection: str = "chunks"
 
-    # Ollama: local embeddings (runs natively on your Mac, not in Docker)
+    # Embeddings: "ollama" (local, free, needs ~1 GB RAM) or "gemini" (API, for free cloud hosts).
+    # Vectors from two models can't be compared: each provider needs its own Qdrant collection.
+    embed_provider: Literal["ollama", "gemini"] = "ollama"
     ollama_url: str = "http://localhost:11434"
     embed_model: str = "nomic-embed-text"
+    gemini_embed_model: str = "gemini-embedding-001"
+    embed_dimension: int = 768  # Gemini can shorten its vectors; 768 keeps them small
     embed_batch_size: int = 32
 
     # Chunking (in characters). ~1000 chars ≈ 200-250 tokens.
@@ -54,6 +59,28 @@ class Settings(BaseSettings):
 
     # Agent (Day 3): max model calls per message. A guardrail against loops and runaway cost.
     agent_max_steps: int = 6
+
+    # Public deployment
+    # Browser origins allowed to call the API directly, comma-separated
+    # (e.g. "https://paperpilot.vercel.app"). Empty = no CORS (local dev uses the Vite proxy).
+    cors_origins: str = ""
+    # Max POST requests per minute per visitor on /ask, /agent and /documents. 0 = no limit.
+    rate_limit_per_minute: int = 0
+    # If set, adding or changing papers needs the header X-Access-Code with this value.
+    access_code: SecretStr | None = None
+
+    @field_validator("database_url")
+    @classmethod
+    def _use_psycopg_driver(cls, url: str) -> str:
+        """Neon, Render and Supabase give `postgresql://...`; SQLAlchemy needs the driver name."""
+        for prefix in ("postgres://", "postgresql://"):
+            if url.startswith(prefix):
+                return "postgresql+psycopg://" + url[len(prefix) :]
+        return url
+
+    @property
+    def cors_origin_list(self) -> list[str]:
+        return [o.strip().rstrip("/") for o in self.cors_origins.split(",") if o.strip()]
 
 
 @lru_cache

@@ -161,3 +161,6 @@ details summary { cursor: pointer; color: var(--pencil); font-size: 0.85rem; mar
   .tab { padding: 6px 10px; white-space: nowrap; }
   main { padding: 20px 16px 48px; }
 }
+
+.access { margin-top: 16px; max-width: 360px; }
+.access .hint { margin: 6px 0 0; }

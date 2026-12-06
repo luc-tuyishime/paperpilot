@@ -21,7 +21,14 @@ from fastapi import (
     status,
 )
 
-from app.api.deps import EmbedderDep, RepoDep, SessionFactoryDep, SettingsDep, StoreDep
+from app.api.deps import (
+    EmbedderDep,
+    RepoDep,
+    SessionFactoryDep,
+    SettingsDep,
+    StoreDep,
+    require_access_code,
+)
 from app.db.models import Document, DocumentSource
 from app.schemas.document import ArxivImport, DocumentOut, DocumentUpdate
 from app.services.arxiv import base_id, download_arxiv_pdf, fetch_arxiv_title
@@ -101,9 +108,12 @@ class Ingestor:
 
 
 IngestorDep = Annotated[Ingestor, Depends()]
+WRITE = [Depends(require_access_code)]  # adding or changing papers may need the access code
 
 
-@router.post("", response_model=DocumentOut, status_code=status.HTTP_201_CREATED)
+@router.post(
+    "", response_model=DocumentOut, status_code=status.HTTP_201_CREATED, dependencies=WRITE
+)
 async def upload_document(
     file: UploadFile,
     response: Response,
@@ -117,7 +127,9 @@ async def upload_document(
     )
 
 
-@router.post("/arxiv", response_model=DocumentOut, status_code=status.HTTP_201_CREATED)
+@router.post(
+    "/arxiv", response_model=DocumentOut, status_code=status.HTTP_201_CREATED, dependencies=WRITE
+)
 def import_arxiv(body: ArxivImport, response: Response, ingestor: IngestorDep) -> Document:
     """Import by arXiv id. The title comes from arXiv's metadata."""
     paper_id = base_id(body.arxiv_id)
@@ -149,7 +161,7 @@ def get_document(document_id: uuid.UUID, repo: RepoDep) -> Document:
     return document
 
 
-@router.patch("/{document_id}", response_model=DocumentOut)
+@router.patch("/{document_id}", response_model=DocumentOut, dependencies=WRITE)
 def update_document(
     document_id: uuid.UUID, body: DocumentUpdate, repo: RepoDep, store: StoreDep
 ) -> Document:
@@ -160,7 +172,9 @@ def update_document(
     return document
 
 
-@router.post("/{document_id}/reingest", response_model=DocumentOut, status_code=202)
+@router.post(
+    "/{document_id}/reingest", response_model=DocumentOut, status_code=202, dependencies=WRITE
+)
 def reingest_document(document_id: uuid.UUID, ingestor: IngestorDep) -> Document:
     """Run the pipeline again (e.g. after changing chunk_size). Never creates duplicates."""
     document = get_document(document_id, ingestor.repo)

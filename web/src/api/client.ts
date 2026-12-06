@@ -1,7 +1,14 @@
+import { accessHeaders } from './accessCode'
 import { readSse } from './sse'
 import type { AskEvent, PaperDocument } from './types'
 
-const BASE = '/api' // forwarded to FastAPI by the Vite proxy (vite.config.ts)
+/**
+ * Where the API is.
+ * - Local: '/api', forwarded to FastAPI on :8000 by the Vite proxy (vite.config.ts).
+ * - Production: VITE_API_BASE, the API's own address (e.g. https://paperpilot-api.onrender.com),
+ *   set in the hosting dashboard. The API allows this site with CORS.
+ */
+const BASE = (import.meta.env.VITE_API_BASE ?? '/api').replace(/\/$/, '')
 
 /** An error the API returned, with a message a person can read. */
 export class ApiError extends Error {
@@ -40,7 +47,7 @@ export const api = {
   importArxiv: (arxivId: string) =>
     request<PaperDocument>('/documents/arxiv', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json', ...accessHeaders() },
       body: JSON.stringify({ arxiv_id: arxivId.trim() }),
     }),
 
@@ -49,7 +56,7 @@ export const api = {
     form.append('file', file)
     if (title?.trim()) form.append('title', title.trim())
     // No Content-Type header: the browser sets multipart/form-data with its boundary.
-    return request<PaperDocument>('/documents', { method: 'POST', body: form })
+    return request<PaperDocument>('/documents', { method: 'POST', body: form, headers: accessHeaders() })
   },
 
   /** Streams the answer: yields each SSE event as it arrives. Abort with the signal to stop. */

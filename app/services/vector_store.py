@@ -43,6 +43,14 @@ class VectorStore:
 
     def ensure_collection(self, dimension: int) -> None:
         if self.client.collection_exists(self.collection):
+            size = self._vector_size()
+            if size is not None and size != dimension:
+                # Mixing vectors from two models would give meaningless search results.
+                raise ValueError(
+                    f"Qdrant collection '{self.collection}' holds {size}-number vectors, but the "
+                    f"embedder makes {dimension}. Use another PAPERPILOT_QDRANT_COLLECTION "
+                    "for this embedding model."
+                )
             return
         self.client.create_collection(
             self.collection,
@@ -52,6 +60,11 @@ class VectorStore:
         self.client.create_payload_index(
             self.collection, "document_id", field_schema=PayloadSchemaType.KEYWORD
         )
+
+    def _vector_size(self) -> int | None:
+        vectors = self.client.get_collection(self.collection).config.params.vectors
+        size = getattr(vectors, "size", None)  # None for named-vector collections
+        return size if isinstance(size, int) else None
 
     def delete_document(self, document_id: uuid.UUID) -> None:
         if not self.client.collection_exists(self.collection):
