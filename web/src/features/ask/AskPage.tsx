@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react'
+import { useEffect, useState, type FormEvent } from 'react'
 import { AnswerText } from './AnswerText'
 import { useAsk } from './useAsk'
 
@@ -7,6 +7,16 @@ export function AskPage() {
   const [question, setQuestion] = useState('')
   const [selected, setSelected] = useState<number | null>(null)
   const streaming = phase === 'streaming'
+  const [slow, setSlow] = useState(false) // no answer yet after a while: the server is waking up
+  const waiting = streaming && !answer && sources.length === 0
+  useEffect(() => {
+    if (!waiting) return
+    const timer = setTimeout(() => setSlow(true), 5000)
+    return () => {
+      clearTimeout(timer)
+      setSlow(false)
+    }
+  }, [waiting])
 
   function submit(event: FormEvent) {
     event.preventDefault()
@@ -58,7 +68,11 @@ export function AskPage() {
             <AnswerText text={answer} sourceCount={sources.length} onCite={showSource} />
             {streaming && <span className="caret" aria-hidden="true" />}
           </p>
-          {streaming && !answer && <p className="muted">Searching your papers…</p>}
+          {streaming && !answer && (
+            <p className="muted">
+              {slow ? 'Waking up the server… this takes up to a minute after a quiet period.' : 'Searching your papers…'}
+            </p>
+          )}
           {phase === 'stopped' && <p className="muted">Stopped.</p>}
           {grounded === false && (
             <p className="message warn">No passage in your papers supports an answer, so nothing is cited.</p>

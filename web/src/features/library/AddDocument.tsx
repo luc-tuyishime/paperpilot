@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from 'react'
-import { api } from '../../api/client'
+import { getAccessCode, setAccessCode } from '../../api/accessCode'
+import { ApiError, api } from '../../api/client'
 
 const ARXIV_ID = /^\d{4}\.\d{4,5}(v\d+)?$/
 
@@ -9,6 +10,9 @@ export function AddDocument({ onAdded }: { onAdded: () => void }) {
   const [file, setFile] = useState<File | null>(null)
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState<{ kind: 'ok' | 'error'; text: string } | null>(null)
+  // Shown once the API says a code is needed (public demo); hidden otherwise.
+  const [needsCode, setNeedsCode] = useState(false)
+  const [code, setCode] = useState(getAccessCode)
 
   async function run(action: () => Promise<{ title: string }>, reset: () => void) {
     setBusy(true)
@@ -19,7 +23,14 @@ export function AddDocument({ onAdded }: { onAdded: () => void }) {
       reset()
       onAdded()
     } catch (e) {
-      setMessage({ kind: 'error', text: e instanceof Error ? e.message : 'Something went wrong' })
+      if (e instanceof ApiError && e.status === 401) {
+        setNeedsCode(true)
+        setMessage({ kind: 'error', text: code ? 'That access code is not right.' : e.message })
+      } else if (e instanceof ApiError && e.status === 429) {
+        setMessage({ kind: 'error', text: e.message })
+      } else {
+        setMessage({ kind: 'error', text: e instanceof Error ? e.message : 'Something went wrong' })
+      }
     } finally {
       setBusy(false)
     }
@@ -75,6 +86,24 @@ export function AddDocument({ onAdded }: { onAdded: () => void }) {
           </div>
         </form>
       </div>
+      {needsCode && (
+        <div className="access">
+          <label htmlFor="access-code">Access code</label>
+          <div className="row">
+            <input
+              id="access-code"
+              type="password"
+              autoComplete="off"
+              value={code}
+              onChange={(e) => {
+                setCode(e.target.value)
+                setAccessCode(e.target.value.trim())
+              }}
+            />
+          </div>
+          <p className="muted hint">Ask the owner of this demo for the code, then import or upload again.</p>
+        </div>
+      )}
       {message && (
         <p role={message.kind === 'error' ? 'alert' : 'status'} className={`message ${message.kind}`}>
           {message.text}

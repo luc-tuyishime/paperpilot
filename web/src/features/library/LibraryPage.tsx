@@ -3,7 +3,7 @@ import { StatusBadge } from './StatusBadge'
 import { useDocuments } from './useDocuments'
 
 export function LibraryPage() {
-  const { documents, loading, error, refresh } = useDocuments()
+  const { documents, loading, slow, error, refresh } = useDocuments()
 
   return (
     <div className="page">
@@ -11,10 +11,16 @@ export function LibraryPage() {
 
       <section className="card" aria-labelledby="library-title">
         <h2 id="library-title">Library</h2>
-        {loading && <p className="muted">Loading…</p>}
+        {loading && (
+          <p className="muted" role="status">
+            {slow
+              ? 'Waking up the server… Free hosting sleeps when nobody uses it; this takes up to a minute.'
+              : 'Loading…'}
+          </p>
+        )}
         {error && (
           <p role="alert" className="message error">
-            {error}. Is the API running on port 8000?
+            {error}. {import.meta.env.VITE_API_BASE ? 'The server may be restarting, try again in a minute.' : 'Is the API running on port 8000?'}
           </p>
         )}
         {!loading && !error && documents.length === 0 && (

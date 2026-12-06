@@ -9,6 +9,7 @@ export function useDocuments() {
   const [documents, setDocuments] = useState<PaperDocument[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
+  const [slow, setSlow] = useState(false) // the first load takes long: the free server is waking up
 
   const refresh = useCallback(async () => {
     try {
@@ -25,6 +26,7 @@ export function useDocuments() {
   // and a late answer after unmount is ignored.
   useEffect(() => {
     let cancelled = false
+    const timer = setTimeout(() => setSlow(true), 4000)
     api
       .listDocuments()
       .then((docs) => {
@@ -34,10 +36,12 @@ export function useDocuments() {
         if (!cancelled) setError(e instanceof Error ? e.message : 'Could not load documents')
       })
       .finally(() => {
+        clearTimeout(timer)
         if (!cancelled) setLoading(false)
       })
     return () => {
       cancelled = true
+      clearTimeout(timer)
     }
   }, [])
 
@@ -49,5 +53,5 @@ export function useDocuments() {
     return () => clearInterval(timer)
   }, [inProgress, refresh])
 
-  return { documents, loading, error, refresh }
+  return { documents, loading, slow, error, refresh }
 }
